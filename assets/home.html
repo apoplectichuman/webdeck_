@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebDeck</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 0 20px 70px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #101218; color: #e6e8ee;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { margin: 0 0 4px; font-size: 2.4rem; letter-spacing: .5px; }
+  p { margin: 0 0 28px; color: #9aa1b2; text-align: center; }
+  .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; width: min(720px, 100%); }
+  a {
+    display: block; padding: 18px; border-radius: 10px; text-decoration: none;
+    background: #1b1d23; border: 1px solid #343842; color: inherit;
+  }
+  a:hover { border-color: #4c8dff; background: #20232b; }
+  a strong { display: block; font-size: 1.05rem; }
+  a span { color: #9aa1b2; font-size: .9rem; }
+  small { margin-top: 28px; color: #6f7686; text-align: center; }
+</style>
+</head>
+<body>
+  <h1>WebDeck</h1>
+  <p>Type an address or a search in the bar at the bottom.</p>
+  <div class="links">
+    <a href="https://www.wikipedia.org/"><strong>Wikipedia</strong><span>The free encyclopedia</span></a>
+    <a href="https://www.openstreetmap.org/"><strong>OpenStreetMap</strong><span>Free world map</span></a>
+    <a href="https://www.gutenberg.org/"><strong>Project Gutenberg</strong><span>Free books</span></a>
+    <a href="https://developer.mozilla.org/"><strong>MDN Web Docs</strong><span>Web developer reference</span></a>
+  </div>
+  <small>Alt+Left / Alt+Right: back / forward &middot; F5: reload &middot; Alt+Home: start page &middot; Ctrl+L: address bar</small>
+</body>
+</html>
