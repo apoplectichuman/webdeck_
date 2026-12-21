@@ -3,38 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>WebDeck</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
   body {
-    margin: 0; min-height: 100vh; padding: 0 20px 70px;
+    margin: 0; min-height: 100vh; padding: 32px 20px 84px;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: #101218; color: #e6e8ee;
+    background: radial-gradient(1200px 600px at 50% -10%, #1b2233 0%, #101218 60%);
+    color: #e6e8ee;
     font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
   }
-  h1 { margin: 0 0 4px; font-size: 2.4rem; letter-spacing: .5px; }
-  p { margin: 0 0 28px; color: #9aa1b2; text-align: center; }
-  .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; width: min(720px, 100%); }
-  a {
-    display: block; padding: 18px; border-radius: 10px; text-decoration: none;
-    background: #1b1d23; border: 1px solid #343842; color: inherit;
+  .wrap { width: min(760px, 100%); }
+  header { text-align: center; margin-bottom: 26px; }
+  .mark { display: inline-flex; align-items: center; gap: 10px; font-size: 2.3rem; font-weight: 700; letter-spacing: .5px; }
+  .mark svg { width: 34px; height: 34px; color: #4ade80; }
+  .tag { margin: 6px 0 0; color: #9aa1b2; }
+  h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: 1px; color: #7c8497; margin: 26px 0 10px; }
+  .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  a.card {
+    display: block; padding: 15px 16px; border-radius: 10px; text-decoration: none;
+    background: #1b1d23; border: 1px solid #2e3340; color: inherit; transition: border-color .15s, background .15s;
   }
-  a:hover { border-color: #4c8dff; background: #20232b; }
-  a strong { display: block; font-size: 1.05rem; }
-  a span { color: #9aa1b2; font-size: .9rem; }
-  small { margin-top: 28px; color: #6f7686; text-align: center; }
+  a.card:hover { border-color: #4c8dff; background: #20242d; }
+  a.card strong { display: block; font-size: 1rem; margin-bottom: 2px; }
+  a.card span { color: #9aa1b2; font-size: .88rem; }
+  ul.privacy {
+    list-style: none; margin: 0; padding: 14px 16px; border-radius: 10px;
+    background: #121923; border: 1px solid #223247;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 18px;
+  }
+  ul.privacy li { padding-left: 22px; position: relative; color: #b9c0cf; font-size: .9rem; }
+  ul.privacy li::before {
+    content: ""; position: absolute; left: 2px; top: .42em; width: 10px; height: 6px;
+    border-left: 2px solid #4ade80; border-bottom: 2px solid #4ade80; transform: rotate(-45deg);
+  }
+  small { display: block; margin-top: 24px; color: #6f7686; text-align: center; font-size: .82rem; }
 </style>
 </head>
 <body>
-  <h1>WebDeck</h1>
-  <p>Type an address or a search in the bar at the bottom.</p>
-  <div class="links">
-    <a href="https://www.wikipedia.org/"><strong>Wikipedia</strong><span>The free encyclopedia</span></a>
-    <a href="https://www.openstreetmap.org/"><strong>OpenStreetMap</strong><span>Free world map</span></a>
-    <a href="https://www.gutenberg.org/"><strong>Project Gutenberg</strong><span>Free books</span></a>
-    <a href="https://developer.mozilla.org/"><strong>MDN Web Docs</strong><span>Web developer reference</span></a>
+  <div class="wrap">
+    <header>
+      <div class="mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v7c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V5z"/><path d="M8.5 12l2.5 2.5 4.5-5" stroke-linecap="round"/></svg>
+        WebDeck
+      </div>
+      <p class="tag">A small, private web viewer in Rust. Type an address or a search in the bar below.</p>
+    </header>
+
+    <h2>Quick links</h2>
+    <div class="links">
+      <a class="card" href="https://duckduckgo.com/"><strong>DuckDuckGo</strong><span>Private search</span></a>
+      <a class="card" href="https://www.wikipedia.org/"><strong>Wikipedia</strong><span>The free encyclopedia</span></a>
+      <a class="card" href="https://www.openstreetmap.org/"><strong>OpenStreetMap</strong><span>Free world map</span></a>
+      <a class="card" href="https://www.gutenberg.org/"><strong>Project Gutenberg</strong><span>Free books</span></a>
+      <a class="card" href="https://developer.mozilla.org/"><strong>MDN Web Docs</strong><span>Web developer reference</span></a>
+      <a class="card" href="https://doc.rust-lang.org/"><strong>Rust Docs</strong><span>Language and library reference</span></a>
+    </div>
+
+    <h2>Privacy in this window</h2>
+    <ul class="privacy">
+      <li>Private session: cookies, storage and history are gone when the window closes</li>
+      <li>All site permissions are denied: camera, microphone, location, notifications</li>
+      <li>No referrer is sent to sites</li>
+      <li>Ads and known trackers are blocked, and the toolbar shows the count</li>
+      <li>Tracking parameters (utm_, fbclid, gclid and more) are removed from links</li>
+      <li>Popups, WebRTC IP leaks and analytics beacons are stopped</li>
+      <li>Form autofill is off</li>
+      <li>Searches use DuckDuckGo</li>
+    </ul>
+
+    <small>Alt+Left / Alt+Right: back / forward &middot; F5: reload &middot; Alt+Home: start page &middot; Ctrl+L: address field &middot; Ctrl+Shift+B: hide/show toolbar</small>
   </div>
-  <small>Alt+Left / Alt+Right: back / forward &middot; F5: reload &middot; Alt+Home: start page &middot; Ctrl+L: address bar</small>
 </body>
 </html>
