@@ -10,7 +10,7 @@ use tao::{
     event_loop::{ControlFlow, EventLoopBuilder},
     window::{Window, WindowBuilder},
 };
-use wry::{NewWindowResponse, WebView, WebViewBuilder};
+use wry::{NewWindowResponse, PermissionResponse, WebView, WebViewBuilder};
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
 use tao::platform::unix::WindowExtUnix;
@@ -20,6 +20,8 @@ use wry::WebViewBuilderExtUnix;
 const APP_NAME: &str = "WebDeck";
 const HOME_HTML: &str = include_str!("../assets/home.html");
 const TOOLBAR_JS: &str = include_str!("../assets/toolbar.js");
+/// Dark page background, so a new page does not flash white.
+const BACKGROUND_COLOR: (u8, u8, u8, u8) = (16, 18, 24, 255);
 
 /// Messages sent from web view callbacks to the event loop.
 #[derive(Debug)]
@@ -32,13 +34,19 @@ enum UserEvent {
     Title(String),
 }
 
-/// Toolbar script with the ad host list filled in.
+/// Toolbar script with the privacy lists filled in.
 fn toolbar_script() -> String {
     let hosts: Vec<String> = adblock::ad_hosts()
         .iter()
         .map(|h| format!("\"{h}\""))
         .collect();
-    TOOLBAR_JS.replace("__AD_HOSTS__", &format!("[{}]", hosts.join(",")))
+    let params: Vec<String> = adblock::tracking_params()
+        .iter()
+        .map(|p| format!("\"{p}\""))
+        .collect();
+    TOOLBAR_JS
+        .replace("__AD_HOSTS__", &format!("[{}]", hosts.join(",")))
+        .replace("__TRACK_PARAMS__", &format!("[{}]", params.join(",")))
 }
 
 /// Parse a text command sent by the toolbar over IPC.
@@ -100,6 +108,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     let builder = WebViewBuilder::new()
         .with_html(HOME_HTML)
         .with_initialization_script(toolbar_script())
+        .with_background_color(BACKGROUND_COLOR)
+        // Private session: cookies, storage and cache stay in memory and are
+        // dropped when the window closes.
+        .with_incognito(true)
+        // Deny every web permission request: camera, microphone, location,
+        // notifications, clipboard read, sensors and so on.
+        .with_permission_handler(|_kind| PermissionResponse::Deny)
+        // No browser address/contact autofill.
+        .with_general_autofill_enabled(false)
         .with_navigation_handler(|url| adblock::is_allowed_url(&url))
         .with_new_window_req_handler(|_url, _features| NewWindowResponse::Deny)
         .with_document_title_changed_handler(move |title| {
