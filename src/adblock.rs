@@ -122,6 +122,18 @@ pub fn normalize_url(input: &str) -> Option<String> {
         return None;
     }
     if !text.contains(char::is_whitespace) {
+        if !text.contains("://") {
+            if let Ok(u) = Url::parse(&format!("http://{text}")) {
+                let local = match u.host() {
+                    Some(url::Host::Ipv4(ip)) => (ip.is_private() || ip.is_loopback()) && text.contains('.'),
+                    Some(url::Host::Domain(d)) => d == "localhost",
+                    _ => false,
+                };
+                if local {
+                    return Some(u.into());
+                }
+            }
+        }
         let candidate = if text.contains("://") {
             Some(text.to_string())
         } else if text.contains('.') {
