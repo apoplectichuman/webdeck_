@@ -1,0 +1,28 @@
+import os
+from PIL import Image
+
+print("Files in cwd:", os.listdir("."))
+
+# Check if icon.ico exists in current working directory
+ico_path = "icon.ico"
+if os.path.exists(ico_path):
+    with Image.open(ico_path) as im:
+        print("Format:", im.format, "Size:", im.size, "Mode:", im.mode)
+        # Convert RGBA/P to RGB with white background for JPG
+        if im.mode in ("RGBA", "LA", "P"):
+            bg = Image.new("RGB", im.size, (255, 255, 255))
+            if im.mode == "P":
+                im = im.convert("RGBA")
+            if im.mode in ("RGBA", "LA"):
+                alpha = im.split()[-1]
+                bg.paste(im.convert("RGB"), mask=alpha)
+            else:
+                bg.paste(im.convert("RGB"))
+            rgb_im = bg
+        else:
+            rgb_im = im.convert("RGB")
+        rgb_im.save("icon.jpg", format="JPEG", quality=95)
+        print("Saved icon.jpg successfully.")
+else:
+    print("icon.ico not found directly in cwd.")
+
