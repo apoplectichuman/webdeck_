@@ -12,7 +12,8 @@
   const AD_HOSTS = __AD_HOSTS__;
 
   // Keep private references before any page script can replace them.
-  const post = window.ipc ? window.ipc.postMessage.bind(window.ipc) : () => {}; // frames may lack ipc
+  const wv = window.chrome && window.chrome.webview;
+  const post = wv ? wv.postMessage.bind(wv) : window.ipc ? window.ipc.postMessage.bind(window.ipc) : () => {}; // frames may lack ipc
   const nativeAdd = EventTarget.prototype.addEventListener;
   const send = (msg) => { try { post(TOKEN + '|' + msg); } catch (_) {} };
   const on = (target, type, fn) => nativeAdd.call(target, type, fn, true);
@@ -45,17 +46,17 @@
   function startUi() {
     document.head.innerHTML = `<style>
       * { box-sizing: border-box; font: 13px system-ui, "Segoe UI", sans-serif; }
-      body { margin: 0; overflow: hidden; background: #15171d; color: #e6e8ee; user-select: none; }
+      body { margin: 0; overflow: hidden; background: #1c1b22; color: #fbfbfe; user-select: none; }
       .row { display: flex; gap: 4px; align-items: center; padding: 0 8px; }
       #tabs { height: 34px; padding-top: 4px; }
-      .tab { display: flex; align-items: center; flex: 0 1 200px; min-width: 36px; height: 30px; border-radius: 8px 8px 0 0; background: #1b1e26; color: #9aa1b2; }
-      .tab.active { background: #262a35; color: #fff; }
+      .tab { display: flex; align-items: center; flex: 0 1 200px; min-width: 36px; height: 30px; border-radius: 6px; background: transparent; color: #cfcfd8; }
+      .tab.active { box-shadow: 0 0 4px #0008; background: #42414d; color: #fff; }
       .tab span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 8px; cursor: default; }
       button { background: transparent; color: inherit; border: 0; border-radius: 6px; padding: 5px 9px; cursor: pointer; }
       button:hover { background: #363b47; }
-      #bar { height: 42px; background: #262a35; }
-      input { flex: 1; min-width: 0; background: #0f1115; color: #e6e8ee; border: 1px solid #3b404c; border-radius: 8px; padding: 6px 10px; }
-      input:focus { outline: 2px solid #4c8dff; border-color: transparent; }
+      #bar { height: 42px; background: #2b2a33; }
+      input { flex: 1; min-width: 0; background: #0f1115; color: #e6e8ee; border: 1px solid transparent; border-radius: 8px; padding: 6px 10px; }
+      input:focus { outline: 2px solid #00ddff; border-color: transparent; }
     </style>`;
     document.body.innerHTML = `
       <div class="row" id="tabs"></div>
@@ -65,6 +66,8 @@
         <button data-cmd="reload" title="Reload (F5)">&#8635;</button>
         <button data-cmd="home" title="Start page (Alt+Home)">Home</button>
         <input id="q" spellcheck="false" autocomplete="off" placeholder="Search or enter a web address">
+        <span id="st" style="max-width:220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></span>
+        <button data-cmd="media" title="Download media on this page">&#11015; Media</button>
       </div>`;
     const tabs = document.getElementById('tabs');
     const input = document.getElementById('q');
@@ -84,6 +87,7 @@
 
     window.render = (state) => {
       tabs.textContent = '';
+      document.getElementById('st').textContent = document.getElementById('st').title = state.status;
       for (const t of state.tabs) {
         const tab = document.createElement('div');
         tab.className = 'tab' + (t.id === state.active ? ' active' : '');
@@ -172,6 +176,12 @@
       this.dispatchEvent(new ProgressEvent('loadend'));
     }, 0);
   };
+
+  // Upgrade form targets up front, so a POST is not turned into a GET.
+  on(document, 'submit', (e) => {
+    const u = new URL(e.target.action || location.href, location.href);
+    if (u.protocol === 'http:' && u.hostname.includes('.') && !/^[\d.]+$/.test(u.hostname)) { u.protocol = 'https:'; e.target.action = u.href; }
+  });
 
   // Tell Rust not to unload a tab that holds typed text or has played media.
   let kept = false;
