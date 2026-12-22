@@ -1,0 +1,7 @@
+from PIL import Image
+
+with Image.open("icon.ico") as im:
+    rgb = Image.new("RGB", im.size, (255, 255, 255))
+    rgba = im.convert("RGBA")
+    rgb.paste(rgba.convert("RGB"), mask=rgba.split()[-1])
+    rgb.save("icon.jpg", format="JPEG", quality=95)
