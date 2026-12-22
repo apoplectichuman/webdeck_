@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod adblock;
+mod download;
 
 use std::{
     collections::hash_map::RandomState,
@@ -19,7 +20,7 @@ use tao::{
 use wry::{NewWindowResponse, PageLoadEvent, Rect, WebView, WebViewBuilder};
 
 #[cfg(target_os = "windows")]
-use wry::{MemoryUsageLevel, WebViewExtWindows};
+use wry::{MemoryUsageLevel, WebViewBuilderExtWindows, WebViewExtWindows};
 
 const APP_NAME: &str = "WebDeck";
 const HOME_HTML: &str = include_str!("../assets/home.html");
@@ -41,6 +42,8 @@ enum UserEvent {
     Sync,
     Redirect(u32, String),
     Open(String),
+    Download(String),
+    Status(String),
 }
 
 struct Tab {
@@ -64,6 +67,7 @@ struct Browser {
     active: usize,
     next_id: u32,
     closed: Vec<String>,
+    status: String,
 }
 
 /// A random value that web pages cannot guess.
@@ -121,6 +125,13 @@ fn layout(window: &Window) -> (Rect, Rect) {
     )
 }
 
+/// Replaces wry's default flags, which switch SmartScreen off.
+fn harden(builder: WebViewBuilder<'_>) -> WebViewBuilder<'_> {
+    #[cfg(target_os = "windows")]
+    let builder = builder.with_additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI");
+    builder
+}
+
 fn build_tab_view(
     window: &Window,
     proxy: &EventLoopProxy<UserEvent>,
@@ -132,10 +143,21 @@ fn build_tab_view(
     let title = proxy.clone();
     let load = proxy.clone();
     let nav = proxy.clone();
+    let download = Mutex::new(proxy.clone());
     let popup = Mutex::new(proxy.clone());
     let last_redirect: Mutex<Option<(String, Instant)>> = Mutex::new(None);
 
-    let builder = WebViewBuilder::new()
+    let builder = harden(WebViewBuilder::new())
+        .with_download_started_handler(move |url, _path| {
+            // blob: and data: stay with the web view; web files use our downloader.
+            if !url.starts_with("http") {
+                return true;
+            }
+            if let Ok(p) = download.lock() {
+                let _ = p.send_event(UserEvent::Download(url));
+            }
+            false
+        })
         .with_bounds(layout(window).0)
         .with_incognito(true)
         .with_initialization_script_for_main_only(script("page", token), false)
@@ -193,6 +215,7 @@ impl Browser {
     fn new(event_loop: &EventLoop<UserEvent>) -> Result<Self, Box<dyn Error>> {
         let window = WindowBuilder::new()
             .with_title(APP_NAME)
+            .with_window_icon(tao::window::Icon::from_rgba(include_bytes!("../assets/icon.rgba").to_vec(), 64, 64).ok())
             .with_inner_size(LogicalSize::new(1280.0, 820.0))
             .with_min_inner_size(LogicalSize::new(640.0, 420.0))
             .build(event_loop)?;
@@ -200,7 +223,7 @@ impl Browser {
         let token = make_token();
 
         let ipc = proxy.clone();
-        let toolbar = WebViewBuilder::new()
+        let toolbar = harden(WebViewBuilder::new())
             .with_bounds(layout(&window).1)
             .with_incognito(true)
             .with_html(UI_HTML)
@@ -219,6 +242,7 @@ impl Browser {
             active: 0,
             next_id: 0,
             closed: Vec::new(),
+            status: String::new(),
         };
         browser.open_tab(String::new());
         Ok(browser)
@@ -255,8 +279,10 @@ impl Browser {
         }
         let tab = &mut self.tabs[index];
         if tab.view.is_none() {
-            tab.view =
-                build_tab_view(&self.window, &self.proxy, &self.token, tab.id, &tab.url).ok();
+            match build_tab_view(&self.window, &self.proxy, &self.token, tab.id, &tab.url) {
+                Ok(view) => tab.view = Some(view),
+                Err(e) => self.status = format!("Tab failed: {e}"),
+            }
         }
         if let Some(view) = &tab.view {
             #[cfg(target_os = "windows")]
@@ -307,10 +333,11 @@ impl Browser {
             .map(|t| format!("{{id:{},title:{}}}", t.id, js_string(&t.title)))
             .collect();
         let _ = self.toolbar.evaluate_script(&format!(
-            "window.render&&window.render({{active:{},url:{},tabs:[{}]}})",
+            "window.render&&window.render({{active:{},url:{},tabs:[{}],status:{}}})",
             active.id,
             js_string(&active.url),
-            tabs.join(",")
+            tabs.join(","),
+            js_string(&self.status)
         ));
     }
 
@@ -383,6 +410,9 @@ impl Browser {
             }
             // The rest is for the toolbar only.
             _ if source.is_none() => {
+                if command == "media" {
+                    self.grab_media();
+                } else
                 if let Some(text) = command.strip_prefix("navigate:") {
                     if let Some(url) = adblock::normalize_url(text) {
                         let url = adblock::private_url(&url).unwrap_or(url);
@@ -405,6 +435,26 @@ impl Browser {
             _ => {}
         }
         true
+    }
+
+    /// Download the direct image, video and audio files on the active page.
+    fn grab_media(&self) {
+        let Some(view) = self.tabs.get(self.active).and_then(|t| t.view.as_ref()) else {
+            return;
+        };
+        let proxy = Mutex::new(self.proxy.clone());
+        let js = r"[...new Set([...document.querySelectorAll('img,video,audio,source')].map(e => e.currentSrc || e.src).filter(u => /^https?:/.test(u)))].slice(0, 30).join(' ')";
+        let _ = view.evaluate_script_with_callback(js, move |json| {
+            if let Ok(p) = proxy.lock() {
+                let urls = json.trim_matches('"').replace("\\u0026", "&");
+                if urls.is_empty() {
+                    let _ = p.send_event(UserEvent::Status("No direct media found".into()));
+                }
+                for url in urls.split_whitespace().filter(|u| adblock::is_allowed_url(u)) {
+                    let _ = p.send_event(UserEvent::Download(url.to_string()));
+                }
+            }
+        });
     }
 
     /// Returns false to quit.
@@ -434,6 +484,18 @@ impl Browser {
                 if let Some(i) = self.index_of(id) {
                     self.load(i, &url);
                 }
+            }
+            UserEvent::Download(url) => {
+                let proxy = self.proxy.clone();
+                std::thread::spawn(move || {
+                    download::run(&url, |s| {
+                        let _ = proxy.send_event(UserEvent::Status(s));
+                    })
+                });
+            }
+            UserEvent::Status(s) => {
+                self.status = s;
+                self.refresh();
             }
             UserEvent::Open(url) => {
                 let url = web_url(url);
