@@ -1,28 +1,24 @@
+[README.md](https://github.com/user-attachments/files/36697385/README.md)
+
 # WebDeck
 
-A small, low-memory desktop web viewer written in Rust. It opens any web address you type, in one window, with a toolbar at the bottom. It uses the web engine already installed on your computer (WebView2 on Windows, WebKit on macOS and Linux), so it does not bundle a browser engine.
+A small, low-memory desktop web browser written in Rust, with tabs and a toolbar at the top. It uses the web engine already installed on your computer (WebView2 on Windows, WebKit on macOS and Linux), so it does not bundle a browser engine.
 
 It is a generic viewer. It is not made for any particular website.
 
 ## What it does
 
-- One window, no tabs. The window title follows the page title.
-- Bottom toolbar on every page: Back, Forward, Reload, Home, address/search field, Go, and Hide (folds the bar away; a small "Toolbar" button brings it back). The bar is drawn inside a Shadow DOM so page styles cannot break it. It floats over the bottom edge of the page.
-- Address field: text with a scheme or a dot is opened as an address (`https://` is added if missing). Anything else is searched on DuckDuckGo.
-- Blocks popups: new-window requests are denied, `window.open`, `alert`, `confirm`, `prompt` and the leave-page prompt are disabled, and `target="_blank"` links open in the same window.
-- Basic ad blocking (see below).
-- Shortcuts: Alt+Left back, Alt+Right forward, F5 or Ctrl+R reload, Alt+Home start page, Ctrl+L focus the address field.
-- Start page with quick links to Wikipedia, OpenStreetMap, Project Gutenberg and MDN Web Docs.
+- Tabs, with the tab strip and address bar at the top in their own web view, so pages cannot cover or restyle them.
+- Shortcuts: Ctrl+T new tab, Ctrl+W close, Ctrl+Shift+T reopen, Ctrl+Tab / Ctrl+Shift+Tab switch, Ctrl+L address bar, F5 or Ctrl+R reload, Alt+Left / Alt+Right back and forward, Alt+Home start page. Middle-click closes a tab.
+- New-window links open in a new tab. `window.open` is disabled. `alert`, `confirm` and leave-page prompts work normally.
+- Private session (incognito web views). Tracking parameters are removed and `http` is upgraded to `https` for public host names (page-load rewriting is Windows only). An `http`-only site may fail to load.
+- Location, camera, microphone, clipboard reading, notification requests, beacons and WebRTC are blocked in script. Web calls will not work.
+- Background tabs use low memory mode on Windows and are unloaded after 15 minutes. They reload when selected. Tabs where you typed or played media in the top page are kept.
+- Closing a tab does not ask about unsaved changes.
 
 ## Ad blocking: what it is and is not
 
-The block list is small and built in (`src/adblock.rs`). It is **not** a full filter-list engine like uBlock Origin. It does three things:
-
-1. Blocks top-level navigation to listed ad/tracker hosts and their subdomains.
-2. Removes iframes and scripts whose address matches the list, and removes elements with common ad-slot markers. This runs on every page and keeps watching for new elements. Scripts that already ran before they were removed are not undone.
-3. Hides common ad-slot elements with CSS.
-
-Expect many ads to get through. Requests that pages make in the background (images, fetch calls) are not filtered.
+The block list is small and built in (`src/adblock.rs`). It is **not** a full filter-list engine like uBlock Origin. It blocks navigation to listed hosts, fails `fetch`/XHR calls to them, and removes matching frames, scripts, images and common ad slots. It works from inside the page, so some requests still go out and many ads get through.
 
 ## Run
 
@@ -38,7 +34,7 @@ The finished program is `target/release/webdeck` (`webdeck.exe` on Windows).
 
 - **Windows 10/11**: the Microsoft Edge WebView2 Runtime. It is already installed on most Windows 10/11 PCs. If not, get it from Microsoft ("WebView2 Runtime", Evergreen).
 - **macOS**: a recent macOS. WebKit is built in.
-- **Linux**: GTK 3 and WebKitGTK 4.1. To build, install the development packages, for example on Debian/Ubuntu:
+- **Linux**: X11 only for now (not native Wayland), untested. GTK 3 and WebKitGTK 4.1. To build, install the development packages, for example on Debian/Ubuntu:
   `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev build-essential pkg-config`
 
 ## Use it on Windows like an app
@@ -55,9 +51,9 @@ Push this project to GitHub. The workflow in `.github/workflows/windows-build.ym
 
 ```
 Cargo.toml, Cargo.lock      project and locked dependency versions
-src/main.rs                 window, web view, IPC commands, title updates
+src/main.rs                 window, tabs, web views, IPC commands
 src/adblock.rs              host list, URL checks, address normalization
-assets/toolbar.js           injected toolbar, shortcuts, popup blocking, ad cleanup
+assets/toolbar.js           toolbar UI, shortcuts, privacy protections, ad cleanup
 assets/home.html            start page
 .github/workflows/windows-build.yml   Windows build on GitHub Actions
 ```
